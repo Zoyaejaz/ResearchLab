@@ -18,150 +18,101 @@ if not os.getenv("GROQ_API_KEY"):
 
 llm = ChatGroq(
     model="openai/gpt-oss-120b",
-    temperature=0
+    temperature=0,
+    max_tokens=4096,
+    max_retries=2
 )
 
 
-# ----------------------------------
-# SEARCH AGENT
-# ----------------------------------
-
+#1st agent 
 def build_search_agent():
-
     return create_agent(
-        model=llm,
-        tools=[web_search],
-        system_prompt="""
-        You are a professional web research agent.
-
-        Your task is to:
-        1. Search the web using the available search tool.
-        2. Find recent and reliable information.
-        3. Return relevant titles, URLs and useful findings.
-        4. Avoid inventing sources.
-        5. Present the findings clearly.
-        """
+        model = llm,
+        tools= [web_search]
     )
 
-
-# ----------------------------------
-# READER AGENT
-# ----------------------------------
+#2nd agent 
 
 def build_reader_agent():
-
     return create_agent(
-        model=llm,
-        tools=[scrape_url],
-        system_prompt="""
-        You are a professional research reading agent.
-
-        Your task is to:
-        1. Analyze the search results.
-        2. Select the most relevant URL.
-        3. Use the scraping tool to extract its content.
-        4. Summarize important findings.
-        5. Return factual information.
-        6. Do not invent website content.
-        """
+        model = llm,
+        tools = [scrape_url]
     )
 
 
-# ----------------------------------
-# WRITER CHAIN
-# ----------------------------------
+#writer chain 
+
 
 writer_prompt = ChatPromptTemplate.from_messages([
-
     (
         "system",
-        """
-        You are an expert research writer.
+        """You are an expert research analyst and academic writer.
 
-        Create detailed, structured, factual
-        and insightful research reports.
+        Produce complete, detailed, factual research reports.
+        Never stop midway through a sentence or section.
+        Do not invent facts, statistics, studies or citations.
+        Clearly distinguish verified evidence from general analysis.
         """
     ),
-
     (
         "human",
-        """
-        Write a detailed research report.
+        """Write a comprehensive research report.
 
-        Topic:
-        {topic}
+Topic: {topic}
 
-        Research Gathered:
-        {research}
+Research Gathered:
+{research}
 
-        Structure:
+Use this structure:
 
-        1. Introduction
-        2. Key Findings (minimum 3)
-        3. Detailed Analysis
-        4. Conclusion
-        5. Sources (include URLs from the research)
+1. Introduction
+2. Research Methodology
+3. Key Findings
+   - Explain at least 4 major findings.
+   - Include supporting evidence.
+   - Discuss practical implications.
+4. Risk Mitigation Strategies
+5. Conclusion
+6. References
+   - Include source titles and URLs.
 
-        Use clear Markdown formatting.
-        Never invent facts or sources.
-        """
-    )
-
+IMPORTANT:
+- Complete every section.
+- Do not fabricate quantitative evidence.
+- Use only information supported by the research.
+- Ensure the conclusion is complete.
+- Write professionally.
+"""
+    ),
 ])
 
-writer_chain = (
-    writer_prompt
-    | llm
-    | StrOutputParser()
-)
+writer_chain = writer_prompt | llm | StrOutputParser()
 
+writer_chain = writer_prompt | llm | StrOutputParser()
 
-# ----------------------------------
-# CRITIC CHAIN
-# ----------------------------------
+#critic_chain 
 
 critic_prompt = ChatPromptTemplate.from_messages([
+     ("system", "You are a sharp and constructive research critic. Be honest and specific."),
+    ("human", """Review the research report below and evaluate it strictly.
 
-    (
-        "system",
-        """
-        You are a sharp and constructive
-        research report critic.
+Report:
+{report}
 
-        Evaluate reports honestly.
-        Do not give inflated scores.
-        """
-    ),
+Respond in this exact format:
 
-    (
-        "human",
-        """
-        Evaluate the following research report.
+Score: X/10
 
-        Report:
-        {report}
+Strengths:
+- ...
+- ...
 
-        Use this exact format:
+Areas to Improve:
+- ...
+- ...
 
-        Score: X/10
-
-        Strengths:
-        - ...
-        - ...
-
-        Areas to Improve:
-        - ...
-        - ...
-
-        One line verdict:
-        ...
-        """
-    )
-
+One line verdict:
+..."""),
 ])
 
-critic_chain = (
-    critic_prompt
-    | llm
-    | StrOutputParser()
-)
+critic_chain = critic_prompt | llm | StrOutputParser()
